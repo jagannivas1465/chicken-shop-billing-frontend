@@ -1,0 +1,209 @@
+<div class="app-shell">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Kadai POS home">
+      <span class="brand-mark">K</span>
+      <span class="brand-copy">
+        <strong>KADAI <em>POS</em></strong>
+        <small>CHICKEN SHOP BILLING</small>
+      </span>
+    </a>
+
+    <div class="topbar-right">
+      <span class="shop-status"><i></i> Counter open</span>
+      <div class="user-chip">
+        <span class="avatar">A</span>
+        <span><strong>Admin</strong><small>Shop owner</small></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="welcome-row">
+      <div>
+        <p class="eyebrow">POINT OF SALE / BILLING</p>
+        <h1>Good morning <span>👋</span></h1>
+        <p class="subheading">Take an order, weigh it, and create a customer bill.</p>
+      </div>
+      <div class="date-pill"><span class="date-dot"></span> Live billing workspace</div>
+    </section>
+
+    @if (usingDemoProducts) {
+      <div class="notice notice-demo">
+        <strong>Demo catalogue active.</strong>
+        The backend product API is not available, so sample products are displayed. Start Spring Boot to load saved products.
+      </div>
+    }
+
+    @if (message) {
+      <div class="notice" [class.notice-error]="messageIsError" [class.notice-success]="!messageIsError">
+        {{ message }}
+        <button type="button" class="notice-close" (click)="message = ''" aria-label="Dismiss message">×</button>
+      </div>
+    }
+
+    @if (lastBill) {
+      <div class="last-bill">
+        <div><span class="success-check">✓</span><span><strong>Last sale completed</strong><small>{{ lastBill.invoiceNumber }}</small></span></div>
+        <strong>{{ lastBill.totalAmount | currency:'INR':'symbol':'1.2-2' }}</strong>
+      </div>
+    }
+
+    <section class="summary-grid" aria-label="Billing summary">
+      <article class="summary-card">
+        <span class="summary-icon green">₹</span>
+        <div><small>Current bill value</small><strong>{{ total | currency:'INR':'symbol':'1.2-2' }}</strong></div>
+      </article>
+      <article class="summary-card">
+        <span class="summary-icon orange">⚖</span>
+        <div><small>Total weight</small><strong>{{ totalWeight | number:'1.2-3' }} <small class="unit-label">kg</small></strong></div>
+      </article>
+      <article class="summary-card">
+        <span class="summary-icon purple">▤</span>
+        <div><small>Items in cart</small><strong>{{ cart.length }}</strong></div>
+      </article>
+      <article class="summary-card">
+        <span class="summary-icon blue">●</span>
+        <div><small>Payment method</small><strong class="method-value">{{ paymentMethod }}</strong></div>
+      </article>
+    </section>
+
+    <div class="workspace">
+      <section class="catalog-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">SHOP CATALOGUE</p>
+            <h2>Select chicken products</h2>
+          </div>
+          <span class="count-pill">{{ filteredProducts.length }} products</span>
+        </div>
+
+        <label class="search-box">
+          <span>⌕</span>
+          <input
+            type="search"
+            placeholder="Search chicken, SKU..."
+            [(ngModel)]="searchText"
+            aria-label="Search products">
+          <kbd>⌘ K</kbd>
+        </label>
+
+        <nav class="category-tabs" aria-label="Product categories">
+          @for (category of categories; track category) {
+            <button
+              type="button"
+              [class.active]="activeCategory === category"
+              (click)="selectCategory(category)">
+              {{ category }}
+            </button>
+          }
+        </nav>
+
+        @if (loadingProducts) {
+          <div class="empty-state">Loading products…</div>
+        } @else if (filteredProducts.length === 0) {
+          <div class="empty-state">No products found. Try another search.</div>
+        } @else {
+          <div class="product-grid">
+            @for (product of filteredProducts; track product.id) {
+              <article class="product-card">
+                <div class="product-art" [class.art-country]="product.name.toLowerCase().includes('country')"
+                     [class.art-boneless]="product.name.toLowerCase().includes('boneless')">
+                  <span>🍗</span>
+                  <small>FRESH DAILY</small>
+                </div>
+                <div class="product-info">
+                  <div class="product-title-row">
+                    <h3>{{ product.name }}</h3>
+                    <span class="fresh-dot" title="Active product"></span>
+                  </div>
+                  <p>{{ product.sku }}</p>
+                  <div class="product-bottom">
+                    <strong>{{ product.pricePerKg | currency:'INR':'symbol':'1.0-2' }}<small>/ kg</small></strong>
+                    <button type="button" class="add-button" (click)="addToCart(product)" [attr.aria-label]="'Add ' + product.name">
+                      <span>+</span> Add
+                    </button>
+                  </div>
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </section>
+
+      <aside class="cart-panel">
+        <div class="cart-heading">
+          <div>
+            <p class="eyebrow">CURRENT ORDER</p>
+            <h2>Billing cart <span>{{ cart.length }}</span></h2>
+          </div>
+          @if (cart.length > 0) {
+            <button type="button" class="clear-button" (click)="cart = []; discountPercent = 0">Clear all</button>
+          }
+        </div>
+
+        @if (cart.length === 0) {
+          <div class="cart-empty">
+            <div class="basket-icon">🧺</div>
+            <strong>Your cart is empty</strong>
+            <p>Select a product to start a new customer bill.</p>
+          </div>
+        } @else {
+          <div class="cart-items">
+            @for (item of cart; track item.product.id) {
+              <div class="cart-item">
+                <div class="mini-product">🍗</div>
+                <div class="cart-item-main">
+                  <strong>{{ item.product.name }}</strong>
+                  <small>{{ item.product.pricePerKg | currency:'INR':'symbol':'1.2-2' }} / kg</small>
+                  <div class="weight-control">
+                    <label>
+                      <input type="number" min="0.05" max="100" step="0.05"
+                             [value]="item.weightKg"
+                             (change)="updateWeight(item, $any($event.target).valueAsNumber)"
+                             [attr.aria-label]="'Weight in kg for ' + item.product.name">
+                      <span>kg</span>
+                    </label>
+                    <button type="button" (click)="removeFromCart(item)" aria-label="Remove item">Remove</button>
+                  </div>
+                </div>
+                <strong class="line-total">{{ item.weightKg * item.product.pricePerKg | currency:'INR':'symbol':'1.2-2' }}</strong>
+              </div>
+            }
+          </div>
+        }
+
+        <div class="bill-calculation">
+          <div><span>Subtotal</span><strong>{{ subtotal | currency:'INR':'symbol':'1.2-2' }}</strong></div>
+          <div class="discount-row">
+            <label for="discount">Discount</label>
+            <label class="discount-input">
+              <input id="discount" type="number" min="0" max="100" step="1" [(ngModel)]="discountPercent">
+              <span>%</span>
+            </label>
+            <strong>− {{ discountAmount | currency:'INR':'symbol':'1.2-2' }}</strong>
+          </div>
+          <div class="grand-total"><span>Total payable</span><strong>{{ total | currency:'INR':'symbol':'1.2-2' }}</strong></div>
+        </div>
+
+        <div class="payment-section">
+          <p class="eyebrow">PAYMENT METHOD</p>
+          <div class="payment-options">
+            <button type="button" [class.selected]="paymentMethod === 'CASH'" (click)="setPaymentMethod('CASH')"><span>₹</span> Cash</button>
+            <button type="button" [class.selected]="paymentMethod === 'UPI'" (click)="setPaymentMethod('UPI')"><span>▦</span> UPI</button>
+            <button type="button" [class.selected]="paymentMethod === 'CARD'" (click)="setPaymentMethod('CARD')"><span>▣</span> Card</button>
+          </div>
+        </div>
+
+        <button type="button" class="checkout-button" [disabled]="cart.length === 0 || submittingBill" (click)="completeSale()">
+          @if (submittingBill) { Processing… } @else { Create bill <span>→</span> }
+        </button>
+        <p class="secure-note">Bill totals are recalculated and validated by the backend.</p>
+      </aside>
+    </div>
+
+    <footer class="footer">
+      <span>© 2026 Kadai POS · Chicken Shop Billing</span>
+      <span>Frontend API: <code>localhost:8080/api</code></span>
+    </footer>
+  </main>
+</div>
